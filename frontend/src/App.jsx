@@ -5,14 +5,13 @@ import { useDispatch, useSelector } from "react-redux";
 import { fetchHouseholds } from "./redux/slices/householdSlice";
 import { verifySession } from "./redux/slices/authSlice";
 
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import HouseholdSetup from "./pages/Householdsetup";
-import Home from "./pages/Home";
-import CarCare from "./pages/CarCare";
-import AddExpense from "./pages/AddExpense";
-import Settings from "./pages/Settings";
-import "./App.css";
+import Login from "./Pages/Login";
+import Register from "./Pages/Register";
+import HouseholdSetup from "./Pages/Householdsetup";
+import Home from "./Pages/Home";
+import CarCare from "./Pages/CarCare";
+import AddExpense from "./Pages/AddExpense";
+import Settings from "./Pages/Settings";
 import VehicleExpenseHistory from "./Pages/VehicleExpenseHistory";
 import HomeExpenseHistory from "./Pages/HomeExpenseHistory";
 
@@ -86,10 +85,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/home" replace />} />
         <Route path="/home" element={<Home />} />
-        <Route
-  path="/home-expense-history"
-  element={<HomeExpenseHistory />}
-/>
+        <Route path="/home-expense-history" element={<HomeExpenseHistory />} />
         <Route path="/car-care" element={<CarCare />} />
         <Route path="/add-expense" element={<AddExpense />} />
         <Route path="/settings" element={<Settings />} />
