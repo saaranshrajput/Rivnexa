@@ -1,19 +1,26 @@
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { registerUser } from "../redux/slices/authSlice";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 function Register() {
   const dispatch = useDispatch();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { loading, error } = useSelector((state) => state.auth);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    dispatch(registerUser({ name, email, password }));
+    try {
+      await dispatch(registerUser({ name, email, password })).unwrap();
+      navigate(location.state?.from || "/home", { replace: true });
+    } catch {
+      // Redux displays the registration error.
+    }
   };
 
   return (
@@ -65,7 +72,7 @@ function Register() {
         </form>
 
         <p className="auth-switch">
-          Already registered? <Link to="/login">Login</Link>
+          Already registered? <Link to="/login" state={location.state}>Login</Link>
         </p>
       </section>
     </main>

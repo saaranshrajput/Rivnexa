@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import mongoose from "mongoose";
 
 import connectDB from "./config/db.js";
 
@@ -12,10 +13,14 @@ import expenseRoutes from "./routes/expenseRoutes.js";
 dotenv.config();
 
 const app = express();
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: allowedOrigins,
     credentials: true,
   }),
 );
@@ -26,6 +31,15 @@ app.get("/", (req, res) => {
   res.json({
     success: true,
     message: "Rivnexa API is running",
+  });
+});
+
+app.get("/health", (req, res) => {
+  const databaseConnected = mongoose.connection.readyState === 1;
+  res.status(databaseConnected ? 200 : 503).json({
+    success: databaseConnected,
+    api: "ok",
+    database: databaseConnected ? "connected" : "unavailable",
   });
 });
 

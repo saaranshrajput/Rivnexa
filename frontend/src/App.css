@@ -792,6 +792,34 @@
   text-decoration: none;
 }
 
+.join-action-link {
+  display: grid;
+  min-height: 46px;
+  place-items: center;
+  margin-top: 12px;
+  border-radius: 11px;
+  background: var(--rv-green);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.join-action-secondary {
+  border: 1px solid var(--rv-border);
+  background: white;
+  color: var(--rv-green);
+}
+
+.join-success {
+  padding: 12px;
+  border-radius: 10px;
+  background: #e9f4eb;
+  color: var(--rv-green);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 /* Loading */
 
 .loading-screen {

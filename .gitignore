@@ -6,3 +6,6 @@
 # Dependencies and generated output
 node_modules/
 dist/
+
+# Uploaded archives can contain local credentials or installed dependencies
+*.zip

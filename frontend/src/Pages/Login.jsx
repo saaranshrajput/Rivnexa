@@ -1,18 +1,25 @@
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { loginUser } from "../redux/slices/authSlice";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 function Login() {
   const dispatch = useDispatch();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { loading, error } = useSelector((state) => state.auth);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    dispatch(loginUser({ email, password }));
+    try {
+      await dispatch(loginUser({ email, password })).unwrap();
+      navigate(location.state?.from || "/home", { replace: true });
+    } catch {
+      // Redux displays the login error.
+    }
   };
 
   return (
@@ -53,7 +60,7 @@ function Login() {
         </form>
 
         <p className="auth-switch">
-          New to Rivnexa? <Link to="/register">Create account</Link>
+          New to Rivnexa? <Link to="/register" state={location.state}>Create account</Link>
         </p>
       </section>
     </main>

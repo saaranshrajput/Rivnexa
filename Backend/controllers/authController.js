@@ -13,17 +13,37 @@ const userResponse = (user) => ({
 
 export const register = async (req, res) => {
   try {
-    const { name = "", email, password } = req.body;
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const email =
+      typeof req.body?.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+    const password = req.body?.password;
 
-    if (!email || !password || password.length < 8) {
+    if (name.length < 1 || name.length > 80) {
       return res.status(400).json({
-        error: "Enter a valid email and a password of at least 8 characters.",
+        error: "Name must contain between 1 and 80 characters.",
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    if (
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      return res.status(400).json({ error: "Enter a valid email address." });
+    }
 
-    const existing = await User.findOne({ email: normalizedEmail });
+    if (
+      typeof password !== "string" ||
+      password.length < 8 ||
+      Buffer.byteLength(password, "utf8") > 72
+    ) {
+      return res.status(400).json({
+        error: "Password must be at least 8 characters and at most 72 UTF-8 bytes.",
+      });
+    }
+
+    const existing = await User.findOne({ email });
 
     if (existing) {
       return res.status(409).json({ error: "Email is already registered." });
@@ -32,8 +52,8 @@ export const register = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 12);
 
     const user = await User.create({
-      name: name.trim(),
-      email: normalizedEmail,
+      name,
+      email,
       password: hashedPassword,
     });
 
@@ -42,18 +62,18 @@ export const register = async (req, res) => {
       user: userResponse(user),
     });
   } catch (error) {
-    console.error("REGISTER ERROR:", error);
-
-    return res.status(500).json({
-      error: "Registration failed.",
-      details: error.message,
-    });
+    console.error("Registration failed:", error.message);
+    return res.status(500).json({ error: "Registration failed." });
   }
 };
 
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
+
+    if (typeof email !== "string" || typeof password !== "string") {
+      return res.status(400).json({ error: "Enter your email and password." });
+    }
 
     const user = await User.findOne({
       email: email?.trim().toLowerCase(),

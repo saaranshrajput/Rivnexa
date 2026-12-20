@@ -21,6 +21,11 @@ const householdService = {
     const response = await api.post(`/households/${householdId}/invitation`);
     return response.data.invitation;
   },
+
+  requestToJoin: async (householdId, token) => {
+    const response = await api.post(`/households/${householdId}/join`, { token });
+    return response.data;
+  },
 };
 
 export default householdService;

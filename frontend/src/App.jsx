@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
 import { fetchHouseholds } from "./redux/slices/householdSlice";
@@ -7,6 +7,7 @@ import { verifySession } from "./redux/slices/authSlice";
 
 import Login from "./Pages/Login";
 import Register from "./Pages/Register";
+import JoinHousehold from "./Pages/JoinHousehold";
 import HouseholdSetup from "./Pages/Householdsetup";
 import Home from "./Pages/Home";
 import CarCare from "./Pages/CarCare";
@@ -25,6 +26,7 @@ function LoadingScreen({ text }) {
 
 function App() {
   const dispatch = useDispatch();
+  const location = useLocation();
 
   const { isAuthenticated, token, checkingSession } = useSelector(
     (state) => state.auth,
@@ -66,17 +68,22 @@ function App() {
   if (!isAuthenticated) {
     return (
       <Routes>
+        <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="*" element={<Login />} />
+        <Route path="/join-household" element={<JoinHousehold />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
   }
 
-  if (householdLoading) {
+  if (householdLoading && location.pathname !== "/join-household") {
     return <LoadingScreen text="Loading your household..." />;
   }
 
-  if (households.length === 0 || !selectedHousehold) {
+  if (
+    (households.length === 0 || !selectedHousehold) &&
+    location.pathname !== "/join-household"
+  ) {
     return <HouseholdSetup />;
   }
 
@@ -84,6 +91,7 @@ function App() {
     <>
       <Routes>
         <Route path="/" element={<Navigate to="/home" replace />} />
+        <Route path="/join-household" element={<JoinHousehold />} />
         <Route path="/home" element={<Home />} />
         <Route path="/home-expense-history" element={<HomeExpenseHistory />} />
         <Route path="/car-care" element={<CarCare />} />
