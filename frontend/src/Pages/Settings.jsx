@@ -138,23 +138,12 @@ function Settings() {
       if (navigator.share) {
         await navigator.share(shareData);
       } else {
-        await navigator.clipboard.writeText(invitationLink);
-        setMessage("Invitation link copied!");
+        setMessage("Sharing is not supported in this browser.");
       }
     } catch (error) {
       if (error.name !== "AbortError") {
         setMessage("Could not share invitation.");
       }
-    }
-  };
-
-  // Copy invitation link
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(invitationLink);
-      setMessage("Invitation link copied successfully!");
-    } catch {
-      setMessage("Could not copy invitation link.");
     }
   };
 
@@ -254,10 +243,6 @@ function Settings() {
 
                 <button type="button" onClick={handleShareInvitation}>
                   Share Invitation
-                </button>
-
-                <button type="button" onClick={handleCopyLink}>
-                  Copy Invitation Link
                 </button>
 
                 <p>Invitation is valid for 24 hours.</p>
