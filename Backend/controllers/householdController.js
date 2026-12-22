@@ -288,11 +288,43 @@ export const requestToJoinHousehold = async (req, res) => {
   }
 };
 
+export const getJoinRequests = async (req, res) => {
+  try {
+    const household = await req.household.populate({
+      path: "joinRequests.user",
+      select: "name email",
+    });
+
+    const pendingRequests = household.joinRequests.filter(
+      (request) => request.status === "pending",
+    );
+
+    return res.status(200).json({
+      success: true,
+      requests: pendingRequests,
+    });
+  } catch (error) {
+    console.error("Get join requests error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch join requests.",
+    });
+  }
+};
+
 export const reviewJoinRequest = async (req, res) => {
   try {
     const { householdId, requestId } = req.params;
     const { status } = req.body;
     const reviewerId = getUserId(req);
+
+    if (!isValidId(householdId) || !isValidId(requestId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid household or join request ID.",
+      });
+    }
 
     if (!["approved", "rejected"].includes(status)) {
       return res.status(400).json({
