@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -9,12 +9,16 @@ import {
   setSelectedHousehold,
   clearHouseholds,
   createHousehold,
+  fetchHouseholds,
 } from "../redux/slices/householdSlice";
 
 import { clearExpenses } from "../redux/slices/expenseSlice";
 import { clearVehicles } from "../redux/slices/vehicleSlice";
 
 import householdService from "../services/householdService";
+
+const MAX_HOUSEHOLDS = 3;
+const MAX_MEMBERS = 10;
 
 function Settings() {
   const dispatch = useDispatch();
@@ -35,14 +39,21 @@ function Settings() {
   const [invitation, setInvitation] = useState(null);
   const [message, setMessage] = useState("");
 
-  // Active household
+  const [joinRequests, setJoinRequests] = useState([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestError, setRequestError] = useState("");
+  const [requestMessage, setRequestMessage] = useState("");
+  const [reviewingRequestId, setReviewingRequestId] = useState(null);
+
+  // Active household.
   const activeHousehold = households.find(
     (household) => household.id === selectedHousehold,
   );
 
-  // Current user role
+  // Current user.
   const userId = user?.id || user?._id;
 
+  // Find current user's household role.
   const currentMember = activeHousehold?.members?.find((member) => {
     const memberId = member.user?._id || member.user?.id || member.user;
 
@@ -50,8 +61,59 @@ function Settings() {
   });
 
   const isOwner = currentMember?.role === "owner";
+  const isAdmin = currentMember?.role === "admin";
 
-  // Logout
+  const canReviewRequests = isOwner || isAdmin;
+
+  // Limits.
+  const hasReachedHouseholdLimit = households.length >= MAX_HOUSEHOLDS;
+
+  const memberCount = activeHousehold?.members?.length || 0;
+
+  const hasReachedMemberLimit = memberCount >= MAX_MEMBERS;
+
+  // Fetch incoming join requests.
+  useEffect(() => {
+    let isActive = true;
+
+    const loadJoinRequests = async () => {
+      if (!activeHousehold || !canReviewRequests) {
+        setJoinRequests([]);
+        return;
+      }
+
+      setRequestsLoading(true);
+      setRequestError("");
+
+      try {
+        const requests = await householdService.getJoinRequests(
+          activeHousehold.id,
+        );
+
+        if (isActive) {
+          setJoinRequests(requests);
+        }
+      } catch (error) {
+        if (isActive) {
+          setRequestError(
+            error.response?.data?.message || "Could not load join requests.",
+          );
+        }
+      } finally {
+        if (isActive) {
+          setRequestsLoading(false);
+        }
+      }
+    };
+
+    loadJoinRequests();
+
+    return () => {
+      isActive = false;
+    };
+  }, [activeHousehold?.id, canReviewRequests]);
+
+  // Logout.
   const handleLogout = () => {
     dispatch(logout());
     dispatch(clearHouseholds());
@@ -61,9 +123,14 @@ function Settings() {
     navigate("/login", { replace: true });
   };
 
-  // Create household
+  // Create household.
   const handleCreateHousehold = async (event) => {
     event.preventDefault();
+
+    if (hasReachedHouseholdLimit) {
+      setMessage("You have reached the maximum of 3 households.");
+      return;
+    }
 
     if (!householdName.trim()) {
       setMessage("Please enter a household name.");
@@ -94,9 +161,14 @@ function Settings() {
     }
   };
 
-  // Generate QR invitation
+  // Generate QR invitation.
   const handleGenerateInvitation = async () => {
-    if (!activeHousehold) return;
+    if (!activeHousehold || !isOwner) return;
+
+    if (hasReachedMemberLimit) {
+      setMessage("This household already has 10 members.");
+      return;
+    }
 
     setGeneratingQR(true);
     setMessage("");
@@ -119,12 +191,12 @@ function Settings() {
     }
   };
 
-  // Create invitation link
+  // Invitation link.
   const invitationLink = invitation
     ? `${window.location.origin}/join-household?householdId=${activeHousehold.id}&token=${encodeURIComponent(invitation.token)}`
     : "";
 
-  // Share invitation
+  // Share invitation.
   const handleShareInvitation = async () => {
     if (!invitationLink) return;
 
@@ -138,7 +210,8 @@ function Settings() {
       if (navigator.share) {
         await navigator.share(shareData);
       } else {
-        setMessage("Sharing is not supported in this browser.");
+        await navigator.clipboard.writeText(invitationLink);
+        setMessage("Invitation link copied successfully.");
       }
     } catch (error) {
       if (error.name !== "AbortError") {
@@ -147,20 +220,61 @@ function Settings() {
     }
   };
 
+  // Approve or reject join request.
+  const handleReviewRequest = async (requestId, status) => {
+    if (!activeHousehold) return;
+
+    setReviewingRequestId(requestId);
+    setRequestError("");
+    setRequestMessage("");
+
+    try {
+      const result = await householdService.reviewJoinRequest(
+        activeHousehold.id,
+        requestId,
+        status,
+      );
+
+      setRequestMessage(result.message || `Join request ${status}.`);
+
+      // Refresh incoming requests.
+      const updatedRequests = await householdService.getJoinRequests(
+        activeHousehold.id,
+      );
+
+      setJoinRequests(updatedRequests);
+
+      // Refresh household information.
+      if (status === "approved") {
+        await dispatch(fetchHouseholds());
+      }
+    } catch (error) {
+      setRequestError(
+        error.response?.data?.message || "Could not process join request.",
+      );
+    } finally {
+      setReviewingRequestId(null);
+    }
+  };
+
   return (
     <main className="dashboard settings-page">
       <h1>Settings ⚙️</h1>
+
       <p>Manage your Rivnexa account.</p>
 
-      {/* Account */}
+      {/* ACCOUNT */}
+
       <section className="settings-section">
         <h2>Account</h2>
 
         <p>Logged in as</p>
+
         <strong>{user?.email}</strong>
       </section>
 
-      {/* Household */}
+      {/* HOUSEHOLD */}
+
       <section className="settings-section">
         <h2>Active Household 🏡</h2>
 
@@ -174,6 +288,8 @@ function Settings() {
 
               setInvitation(null);
               setMessage("");
+              setRequestMessage("");
+              setRequestError("");
             }}
           >
             <option value="" disabled>
@@ -190,9 +306,11 @@ function Settings() {
 
         <p>Changes apply to your dashboard and household pages.</p>
 
-        {/* Add Household */}
+        {/* ADD HOUSEHOLD */}
+
         <button
           type="button"
+          disabled={hasReachedHouseholdLimit}
           onClick={() => {
             setShowForm((previous) => !previous);
             setMessage("");
@@ -201,7 +319,13 @@ function Settings() {
           {showForm ? "Cancel" : "+ Add Household"}
         </button>
 
-        {showForm && (
+        {hasReachedHouseholdLimit && (
+          <p className="household-limit-message">
+            You have reached the maximum of 3 households.
+          </p>
+        )}
+
+        {showForm && !hasReachedHouseholdLimit && (
           <form onSubmit={handleCreateHousehold}>
             <input
               type="text"
@@ -217,52 +341,137 @@ function Settings() {
           </form>
         )}
 
-        {/* Add Members */}
-        {activeHousehold && isOwner && (
+        {/* HOUSEHOLD MEMBERS */}
+
+        {activeHousehold && (
           <div className="add-members-section">
             <h2>Household Members 👥</h2>
 
-            <button
-              type="button"
-              onClick={handleGenerateInvitation}
-              disabled={generatingQR}
-            >
-              {generatingQR ? "Generating..." : "+ Add Members"}
-            </button>
+            <p className="member-count">
+              Members: {memberCount}/{MAX_MEMBERS}
+            </p>
 
-            {/* QR Invitation */}
-            {invitation && (
-              <div className="invitation-qr">
-                <h3>Household Invitation QR</h3>
+            {hasReachedMemberLimit && (
+              <p className="household-limit-message">
+                This household has reached its maximum of 10 members.
+              </p>
+            )}
 
-                <QRCodeSVG value={invitationLink} size={220} level="H" />
+            {/* OWNER INVITATION */}
 
-                <p>
-                  Expires: {new Date(invitation.expiresAt).toLocaleString()}
-                </p>
-
-                <button type="button" onClick={handleShareInvitation}>
-                  Share Invitation
+            {isOwner && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleGenerateInvitation}
+                  disabled={generatingQR || hasReachedMemberLimit}
+                >
+                  {generatingQR ? "Generating..." : "+ Add Members"}
                 </button>
 
-                <p>Invitation is valid for 24 hours.</p>
+                {invitation && (
+                  <div className="invitation-qr">
+                    <h3>Household Invitation QR</h3>
+
+                    <QRCodeSVG value={invitationLink} size={220} level="H" />
+
+                    <p>
+                      Expires: {new Date(invitation.expiresAt).toLocaleString()}
+                    </p>
+
+                    <button type="button" onClick={handleShareInvitation}>
+                      Share Invitation
+                    </button>
+
+                    <p>Invitation is valid for 24 hours.</p>
+                  </div>
+                )}
+              </>
+            )}
+
+            {!isOwner && (
+              <p>Only the household Owner can generate invitations.</p>
+            )}
+
+            {/* INCOMING JOIN REQUESTS */}
+
+            {canReviewRequests && (
+              <div className="join-requests-section">
+                <h3>Incoming Join Requests</h3>
+
+                {requestsLoading && <p>Loading requests...</p>}
+
+                {requestError && (
+                  <p className="form-error" role="alert">
+                    {requestError}
+                  </p>
+                )}
+
+                {requestMessage && (
+                  <p className="join-success" role="status">
+                    {requestMessage}
+                  </p>
+                )}
+
+                {!requestsLoading &&
+                  joinRequests.length === 0 &&
+                  !requestError && <p>No pending join requests.</p>}
+
+                {joinRequests.map((request) => {
+                  const requester = request.user;
+
+                  return (
+                    <div className="join-request-card" key={request._id}>
+                      <div>
+                        <strong>{requester?.name || "Rivnexa User"}</strong>
+
+                        <p>{requester?.email || "Email unavailable"}</p>
+
+                        <small>
+                          Requested:{" "}
+                          {request.requestedAt
+                            ? new Date(request.requestedAt).toLocaleString()
+                            : "Recently"}
+                        </small>
+                      </div>
+
+                      <div className="join-request-actions">
+                        <button
+                          type="button"
+                          disabled={reviewingRequestId === request._id}
+                          onClick={() =>
+                            handleReviewRequest(request._id, "approved")
+                          }
+                        >
+                          {reviewingRequestId === request._id
+                            ? "Processing..."
+                            : "Approve"}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="reject-request-button"
+                          disabled={reviewingRequestId === request._id}
+                          onClick={() =>
+                            handleReviewRequest(request._id, "rejected")
+                          }
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
         )}
 
-        {activeHousehold && !isOwner && (
-          <p>Only the household Owner can generate invitations.</p>
-        )}
-
-        {households.length >= 3 && (
-          <p>You have reached the maximum of 3 households.</p>
-        )}
-
         {message && <p role="status">{message}</p>}
       </section>
 
-      {/* Logout */}
+      {/* LOGOUT */}
+
       <button className="logout-button" onClick={handleLogout}>
         Logout
       </button>

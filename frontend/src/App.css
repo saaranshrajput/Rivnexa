@@ -620,7 +620,9 @@
   color: white;
   font-size: 13px;
   font-weight: 700;
-  transition: background 0.15s ease, transform 0.15s ease;
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
 }
 
 .settings-section button:hover {
@@ -1223,4 +1225,97 @@ summary:focus-visible {
 
 .vehicle-form-grid input::placeholder {
   color: #aaa;
+}
+/* Household limit message */
+
+.household-limit-message {
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid #f0d0cb;
+  border-radius: 10px;
+  background: #fff0ee;
+  color: #a33c32 !important;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* Household member count */
+
+.member-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rv-green) !important;
+}
+
+/* Incoming join requests */
+
+.join-requests-section {
+  padding-top: 20px;
+  margin-top: 20px;
+  border-top: 1px solid var(--rv-border);
+}
+
+.join-requests-section h3 {
+  margin: 0 0 14px;
+  color: var(--rv-dark);
+  font-size: 16px;
+}
+
+.join-request-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--rv-border);
+  border-radius: 12px;
+  background: #f8fbf7;
+}
+
+.join-request-card strong {
+  color: var(--rv-dark);
+  font-size: 14px;
+}
+
+.join-request-card p {
+  margin: 5px 0;
+}
+
+.join-request-card small {
+  color: var(--rv-muted);
+  font-size: 11px;
+}
+
+.join-request-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.join-request-actions button {
+  flex: 1;
+  min-width: 0;
+}
+
+.join-request-actions .reject-request-button {
+  background: #fff0ee;
+  border: 1px solid #efd4d0;
+  color: #a33c32;
+}
+
+.join-request-actions .reject-request-button:hover {
+  background: #fce2de;
+}
+
+.join-request-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.join-success {
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: #e9f4eb;
+  color: var(--rv-green) !important;
+  font-size: 12px;
 }

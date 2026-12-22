@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Household from "../models/Household.js";
 
 const MAX_HOUSEHOLDS = 3;
+const MAX_MEMBERS_PER_HOUSEHOLD = 10;
 const INVITATION_DURATION = 24 * 60 * 60 * 1000;
 
 // Helpers
@@ -205,6 +206,15 @@ export const requestToJoinHousehold = async (req, res) => {
       });
     }
 
+    // Check household capacity.
+    if (household.members.length >= MAX_MEMBERS_PER_HOUSEHOLD) {
+      return res.status(400).json({
+        success: false,
+        message: "This household has reached its maximum of 10 members.",
+      });
+    }
+
+    // Validate invitation.
     const invitation = household.invitation;
 
     if (
@@ -239,6 +249,7 @@ export const requestToJoinHousehold = async (req, res) => {
       });
     }
 
+    // Prevent duplicate pending requests.
     const existingRequest = household.joinRequests.find(
       (request) =>
         request.user.toString() === userId && request.status === "pending",
@@ -251,14 +262,9 @@ export const requestToJoinHousehold = async (req, res) => {
       });
     }
 
-    const householdCount = await getUserHouseholdCount(userId);
-
-    if (householdCount >= MAX_HOUSEHOLDS) {
-      return res.status(400).json({
-        success: false,
-        message: "You already belong to the maximum of 3 households.",
-      });
-    }
+    // IMPORTANT:
+    // Do not check the user's 3-household limit here.
+    // The request is not membership.
 
     household.joinRequests.push({
       user: userId,
@@ -274,47 +280,13 @@ export const requestToJoinHousehold = async (req, res) => {
     });
   } catch (error) {
     console.error("Join request error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to submit join request.",
     });
   }
 };
-
-// GET PENDING JOIN REQUESTS
-
-export const getJoinRequests = async (req, res) => {
-  try {
-    const household = await Household.findById(req.params.householdId).populate(
-      "joinRequests.user",
-      "name email",
-    );
-
-    if (!household) {
-      return res.status(404).json({
-        success: false,
-        message: "Household not found.",
-      });
-    }
-
-    const pendingRequests = household.joinRequests.filter(
-      (request) => request.status === "pending",
-    );
-
-    return res.status(200).json({
-      success: true,
-      requests: pendingRequests,
-    });
-  } catch (error) {
-    console.error("Get join requests error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch join requests.",
-    });
-  }
-};
-
-// APPROVE OR REJECT JOIN REQUEST
 
 export const reviewJoinRequest = async (req, res) => {
   try {
@@ -350,6 +322,7 @@ export const reviewJoinRequest = async (req, res) => {
     const requestedUserId = request.user.toString();
 
     if (status === "approved") {
+      // Check if already a member.
       const alreadyMember = household.members.some(
         (member) => member.user.toString() === requestedUserId,
       );
@@ -361,15 +334,25 @@ export const reviewJoinRequest = async (req, res) => {
         });
       }
 
+      // Check household maximum of 10 members.
+      if (household.members.length >= MAX_MEMBERS_PER_HOUSEHOLD) {
+        return res.status(400).json({
+          success: false,
+          message: "This household already has the maximum of 10 members.",
+        });
+      }
+
+      // Check user's maximum of 3 households.
       const count = await getUserHouseholdCount(requestedUserId);
 
       if (count >= MAX_HOUSEHOLDS) {
         return res.status(400).json({
           success: false,
-          message: "This user already belongs to 3 households.",
+          message: "This user has already reached the maximum of 3 households.",
         });
       }
 
+      // Add approved member.
       household.members.push({
         user: request.user,
         role: "member",
@@ -392,6 +375,7 @@ export const reviewJoinRequest = async (req, res) => {
     });
   } catch (error) {
     console.error("Review join request error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to review join request.",
