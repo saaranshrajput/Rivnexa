@@ -16,7 +16,6 @@ import {
   acceptOwnershipTransfer,
   cancelOwnershipTransfer,
   leaveHousehold,
-  getHouseholds,
   createHousehold,
   deleteHousehold,
 } from "../controllers/householdController.js";
