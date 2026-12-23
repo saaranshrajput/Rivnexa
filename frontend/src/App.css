@@ -1319,3 +1319,99 @@ summary:focus-visible {
   color: var(--rv-green) !important;
   font-size: 12px;
 }
+
+/* Delete household section */
+
+.delete-household-section {
+  margin-top: 30px;
+  padding: 20px;
+  border: 1px solid #e8b7b2;
+  border-radius: 14px;
+  background: #fffafa;
+}
+
+.delete-household-section h2 {
+  color: #b42318;
+  font-size: 17px;
+  margin-bottom: 10px;
+}
+
+.delete-household-section p {
+  color: #79514d;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.delete-household-button {
+  margin-top: 12px;
+  background: #b42318 !important;
+  color: white !important;
+  border: none !important;
+  width: 100%;
+}
+
+/* Confirmation popup */
+
+.delete-confirmation-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.delete-confirmation-modal {
+  width: 100%;
+  max-width: 430px;
+  padding: 24px;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.2);
+}
+
+.delete-confirmation-modal h2 {
+  color: #b42318;
+  margin-bottom: 15px;
+}
+
+.delete-confirmation-modal p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #555;
+}
+
+.delete-warning {
+  color: #b42318 !important;
+  font-weight: 700;
+}
+
+.delete-confirmation-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.confirm-delete-button {
+  background: #b42318 !important;
+  color: white !important;
+  border: none !important;
+}
+
+.delete-confirmation-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (min-width: 480px) {
+  .delete-confirmation-actions {
+    flex-direction: row;
+  }
+
+  .delete-confirmation-actions button {
+    flex: 1;
+  }
+}

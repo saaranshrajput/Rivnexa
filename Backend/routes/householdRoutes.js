@@ -2,7 +2,6 @@ import express from "express";
 
 import {
   getHouseholds,
-  createHousehold,
   requireHouseholdMember,
   requireHouseholdAdmin,
   generateHouseholdInvitation,
@@ -17,6 +16,9 @@ import {
   acceptOwnershipTransfer,
   cancelOwnershipTransfer,
   leaveHousehold,
+  getHouseholds,
+  createHousehold,
+  deleteHousehold,
 } from "../controllers/householdController.js";
 
 import authMiddleware from "../middleware/authMiddleware.js";
@@ -28,6 +30,10 @@ router.use(authMiddleware);
 // Household
 router.get("/", getHouseholds);
 router.post("/", createHousehold);
+
+// DELETE HOUSEHOLD — OWNER ONLY
+
+router.delete("/:householdId", requireHouseholdOwner, deleteHousehold);
 
 // QR invitation
 router.post(

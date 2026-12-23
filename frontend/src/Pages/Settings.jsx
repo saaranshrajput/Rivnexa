@@ -39,21 +39,27 @@ function Settings() {
   const [invitation, setInvitation] = useState(null);
   const [message, setMessage] = useState("");
 
+  // Delete household states
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+
+  const [deletingHousehold, setDeletingHousehold] = useState(false);
+
+  // Join request states
   const [joinRequests, setJoinRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [requestError, setRequestError] = useState("");
   const [requestMessage, setRequestMessage] = useState("");
   const [reviewingRequestId, setReviewingRequestId] = useState(null);
 
-  // Active household.
+  // Active household
   const activeHousehold = households.find(
     (household) => household.id === selectedHousehold,
   );
 
-  // Current user.
+  // Current user
   const userId = user?.id || user?._id;
 
-  // Find current user's household role.
+  // Find current user's household role
   const currentMember = activeHousehold?.members?.find((member) => {
     const memberId = member.user?._id || member.user?.id || member.user;
 
@@ -65,14 +71,14 @@ function Settings() {
 
   const canReviewRequests = isOwner || isAdmin;
 
-  // Limits.
+  // Limits
   const hasReachedHouseholdLimit = households.length >= MAX_HOUSEHOLDS;
 
   const memberCount = activeHousehold?.members?.length || 0;
 
   const hasReachedMemberLimit = memberCount >= MAX_MEMBERS;
 
-  // Fetch incoming join requests.
+  // Fetch incoming join requests
   useEffect(() => {
     let isActive = true;
 
@@ -113,7 +119,7 @@ function Settings() {
     };
   }, [activeHousehold?.id, canReviewRequests]);
 
-  // Logout.
+  // Logout
   const handleLogout = () => {
     dispatch(logout());
     dispatch(clearHouseholds());
@@ -123,7 +129,7 @@ function Settings() {
     navigate("/login", { replace: true });
   };
 
-  // Create household.
+  // Create household
   const handleCreateHousehold = async (event) => {
     event.preventDefault();
 
@@ -161,7 +167,7 @@ function Settings() {
     }
   };
 
-  // Generate QR invitation.
+  // Generate QR invitation
   const handleGenerateInvitation = async () => {
     if (!activeHousehold || !isOwner) return;
 
@@ -191,12 +197,14 @@ function Settings() {
     }
   };
 
-  // Invitation link.
+  // Invitation link
   const invitationLink = invitation
-    ? `${window.location.origin}/join-household?householdId=${activeHousehold.id}&token=${encodeURIComponent(invitation.token)}`
+    ? `${window.location.origin}/join-household?householdId=${activeHousehold.id}&token=${encodeURIComponent(
+        invitation.token,
+      )}`
     : "";
 
-  // Share invitation.
+  // Share invitation
   const handleShareInvitation = async () => {
     if (!invitationLink) return;
 
@@ -220,7 +228,7 @@ function Settings() {
     }
   };
 
-  // Approve or reject join request.
+  // Approve or reject join request
   const handleReviewRequest = async (requestId, status) => {
     if (!activeHousehold) return;
 
@@ -237,14 +245,14 @@ function Settings() {
 
       setRequestMessage(result.message || `Join request ${status}.`);
 
-      // Refresh incoming requests.
+      // Refresh incoming requests
       const updatedRequests = await householdService.getJoinRequests(
         activeHousehold.id,
       );
 
       setJoinRequests(updatedRequests);
 
-      // Refresh household information.
+      // Refresh household information
       if (status === "approved") {
         await dispatch(fetchHouseholds());
       }
@@ -254,6 +262,37 @@ function Settings() {
       );
     } finally {
       setReviewingRequestId(null);
+    }
+  };
+
+  // Delete household
+  const handleDeleteHousehold = async () => {
+    if (!activeHousehold || !isOwner) return;
+
+    setDeletingHousehold(true);
+    setMessage("");
+
+    try {
+      await householdService.deleteHousehold(activeHousehold.id);
+
+      setShowDeleteConfirmation(false);
+      setInvitation(null);
+
+      // Clear old household-related frontend data
+      dispatch(clearHouseholds());
+      dispatch(clearExpenses());
+      dispatch(clearVehicles());
+
+      // Reload household list from server
+      await dispatch(fetchHouseholds());
+
+      setMessage("Household deleted successfully.");
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message || "Could not delete household.",
+      );
+    } finally {
+      setDeletingHousehold(false);
     }
   };
 
@@ -464,6 +503,75 @@ function Settings() {
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {/* DELETE HOUSEHOLD - OWNER ONLY */}
+
+        {activeHousehold && isOwner && (
+          <div className="delete-household-section">
+            <h2>Danger Zone</h2>
+
+            <p>
+              Permanently delete this household and all its associated expenses,
+              vehicles and records.
+            </p>
+
+            <button
+              type="button"
+              className="delete-household-button"
+              onClick={() => setShowDeleteConfirmation(true)}
+            >
+              🗑️ Delete Household
+            </button>
+          </div>
+        )}
+
+        {/* DELETE CONFIRMATION MODAL */}
+
+        {showDeleteConfirmation && (
+          <div className="delete-confirmation-overlay">
+            <div
+              className="delete-confirmation-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-household-title"
+            >
+              <h2 id="delete-household-title">Delete Household?</h2>
+
+              <p>
+                Are you sure you want to permanently delete{" "}
+                <strong>{activeHousehold?.name}</strong>?
+              </p>
+
+              <p>
+                All household expenses, vehicles, fuel records, maintenance
+                records and related data will be permanently deleted.
+              </p>
+
+              <p className="delete-warning">This action cannot be undone.</p>
+
+              <div className="delete-confirmation-actions">
+                <button
+                  type="button"
+                  disabled={deletingHousehold}
+                  onClick={() => setShowDeleteConfirmation(false)}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  className="confirm-delete-button"
+                  disabled={deletingHousehold}
+                  onClick={handleDeleteHousehold}
+                >
+                  {deletingHousehold
+                    ? "Deleting..."
+                    : "Yes, Delete Permanently"}
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

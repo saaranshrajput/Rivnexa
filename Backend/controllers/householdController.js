@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import mongoose from "mongoose";
 import Household from "../models/Household.js";
+import Expense from "../models/Expense.js";
+import Vehicle from "../models/Vehicle.js";
 
 const MAX_HOUSEHOLDS = 3;
 const MAX_MEMBERS_PER_HOUSEHOLD = 10;
@@ -115,6 +117,70 @@ export const createHousehold = async (req, res) => {
       success: false,
       message: "Failed to create household.",
     });
+  }
+};
+
+export const deleteHousehold = async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const { householdId } = req.params;
+    const userId = getUserId(req);
+
+    if (!isValidId(householdId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid household ID.",
+      });
+    }
+
+    let deletedHousehold;
+
+    await session.withTransaction(async () => {
+      const household = await Household.findById(householdId).session(session);
+
+      if (!household) {
+        const error = new Error("Household not found.");
+        error.status = 404;
+        throw error;
+      }
+
+      // Only the owner can permanently delete a household.
+      if (household.owner.toString() !== userId) {
+        const error = new Error(
+          "Only the household owner can delete this household.",
+        );
+        error.status = 403;
+        throw error;
+      }
+
+      // Delete all household expenses.
+      await Expense.deleteMany({ household: household._id }, { session });
+
+      // Delete all household vehicles.
+      await Vehicle.deleteMany({ household: household._id }, { session });
+
+      // Delete the household and its membership,
+      // invitation, requests and transfer information.
+      await Household.deleteOne({ _id: household._id }, { session });
+
+      deletedHousehold = household._id.toString();
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Household and all associated records deleted successfully.",
+      householdId: deletedHousehold,
+    });
+  } catch (error) {
+    console.error("Delete household error:", error);
+
+    return res.status(error.status || 500).json({
+      success: false,
+      message: error.message || "Failed to delete household.",
+    });
+  } finally {
+    await session.endSession();
   }
 };
 

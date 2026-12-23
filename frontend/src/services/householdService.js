@@ -50,6 +50,11 @@ const householdService = {
 
     return response.data;
   },
+  deleteHousehold: async (householdId) => {
+    const response = await api.delete(`/households/${householdId}`);
+
+    return response.data;
+  },
 };
 
 export default householdService;
