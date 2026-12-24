@@ -26,14 +26,9 @@ function Settings() {
 
   const user = useSelector((state) => state.auth.user);
 
-  const householdState = useSelector((state) => state.household);
-
-  const households = Array.isArray(householdState.households)
-    ? householdState.households
-    : [];
-
-  const selectedHousehold = householdState.selectedHousehold;
-  const loading = householdState.loading;
+  const { households, selectedHousehold, loading } = useSelector(
+    (state) => state.household,
+  );
 
   const [showForm, setShowForm] = useState(false);
   const [householdName, setHouseholdName] = useState("");
@@ -44,21 +39,12 @@ function Settings() {
   const [invitation, setInvitation] = useState(null);
   const [message, setMessage] = useState("");
 
-  // Delete household
+  // Delete household states
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+
   const [deletingHousehold, setDeletingHousehold] = useState(false);
 
-  // Leave household
-  const [showLeaveConfirmation, setShowLeaveConfirmation] = useState(false);
-  const [leavingHousehold, setLeavingHousehold] = useState(false);
-
-  // Ownership transfer
-  const [selectedNewOwner, setSelectedNewOwner] = useState("");
-  const [transferringOwnership, setTransferringOwnership] = useState(false);
-  const [acceptingOwnership, setAcceptingOwnership] = useState(false);
-  const [cancellingTransfer, setCancellingTransfer] = useState(false);
-
-  // Join requests
+  // Join request states
   const [joinRequests, setJoinRequests] = useState([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [requestError, setRequestError] = useState("");
@@ -70,9 +56,10 @@ function Settings() {
     (household) => household.id === selectedHousehold,
   );
 
+  // Current user
   const userId = user?.id || user?._id;
 
-  // Current member
+  // Find current user's household role
   const currentMember = activeHousehold?.members?.find((member) => {
     const memberId = member.user?._id || member.user?.id || member.user;
 
@@ -81,41 +68,17 @@ function Settings() {
 
   const isOwner = currentMember?.role === "owner";
   const isAdmin = currentMember?.role === "admin";
-  const isMember = currentMember?.role === "member";
 
   const canReviewRequests = isOwner || isAdmin;
 
-  // Household limits
+  // Limits
   const hasReachedHouseholdLimit = households.length >= MAX_HOUSEHOLDS;
 
   const memberCount = activeHousehold?.members?.length || 0;
 
   const hasReachedMemberLimit = memberCount >= MAX_MEMBERS;
 
-  // Ownership transfer information
-  const ownershipTransfer = activeHousehold?.ownershipTransfer;
-
-  const transferPending = ownershipTransfer?.status === "pending";
-
-  const requestedTo =
-    ownershipTransfer?.requestedTo?._id ||
-    ownershipTransfer?.requestedTo?.id ||
-    ownershipTransfer?.requestedTo;
-
-  const isTransferRecipient =
-    transferPending && requestedTo?.toString() === userId?.toString();
-
-  // Other members available for ownership transfer
-  const otherMembers =
-    activeHousehold?.members?.filter((member) => {
-      const memberId = member.user?._id || member.user?.id || member.user;
-
-      return (
-        memberId?.toString() !== userId?.toString() && member.role !== "owner"
-      );
-    }) || [];
-
-  // Load join requests
+  // Fetch incoming join requests
   useEffect(() => {
     let isActive = true;
 
@@ -134,7 +97,7 @@ function Settings() {
         );
 
         if (isActive) {
-          setJoinRequests(Array.isArray(requests) ? requests : []);
+          setJoinRequests(requests);
         }
       } catch (error) {
         if (isActive) {
@@ -171,7 +134,7 @@ function Settings() {
     event.preventDefault();
 
     if (hasReachedHouseholdLimit) {
-      setMessage("Maximum of 3 households reached.");
+      setMessage("You have reached the maximum of 3 households.");
       return;
     }
 
@@ -282,14 +245,16 @@ function Settings() {
 
       setRequestMessage(result.message || `Join request ${status}.`);
 
+      // Refresh incoming requests
       const updatedRequests = await householdService.getJoinRequests(
         activeHousehold.id,
       );
 
-      setJoinRequests(Array.isArray(updatedRequests) ? updatedRequests : []);
+      setJoinRequests(updatedRequests);
 
+      // Refresh household information
       if (status === "approved") {
-        await dispatch(fetchHouseholds()).unwrap();
+        await dispatch(fetchHouseholds());
       }
     } catch (error) {
       setRequestError(
@@ -300,132 +265,7 @@ function Settings() {
     }
   };
 
-  // Request ownership transfer
-  const handleTransferOwnership = async () => {
-    if (!activeHousehold || !isOwner || !selectedNewOwner) return;
-
-    if (
-      !window.confirm(
-        "Are you sure you want to transfer household ownership? You will become a regular member.",
-      )
-    ) {
-      return;
-    }
-
-    setTransferringOwnership(true);
-    setMessage("");
-
-    try {
-      const result = await householdService.requestOwnershipTransfer(
-        activeHousehold.id,
-        selectedNewOwner,
-      );
-
-      setSelectedNewOwner("");
-
-      setMessage(
-        result.message || "Ownership transfer request sent successfully.",
-      );
-
-      await dispatch(fetchHouseholds()).unwrap();
-    } catch (error) {
-      setMessage(
-        error.response?.data?.message ||
-          "Could not request ownership transfer.",
-      );
-    } finally {
-      setTransferringOwnership(false);
-    }
-  };
-
-  // Accept ownership transfer
-  const handleAcceptOwnership = async () => {
-    if (!activeHousehold || !isTransferRecipient) return;
-
-    if (
-      !window.confirm(
-        "Accept ownership of this household? You will become the new owner and receive household management permissions.",
-      )
-    ) {
-      return;
-    }
-
-    setAcceptingOwnership(true);
-    setMessage("");
-
-    try {
-      const result = await householdService.acceptOwnershipTransfer(
-        activeHousehold.id,
-      );
-
-      setMessage(result.message || "You are now the household owner.");
-
-      await dispatch(fetchHouseholds()).unwrap();
-    } catch (error) {
-      setMessage(
-        error.response?.data?.message || "Could not accept ownership transfer.",
-      );
-    } finally {
-      setAcceptingOwnership(false);
-    }
-  };
-
-  // Cancel ownership transfer
-  const handleCancelOwnershipTransfer = async () => {
-    if (!activeHousehold || !isOwner || !transferPending) return;
-
-    setCancellingTransfer(true);
-    setMessage("");
-
-    try {
-      const result = await householdService.cancelOwnershipTransfer(
-        activeHousehold.id,
-      );
-
-      setMessage(result.message || "Ownership transfer cancelled.");
-
-      await dispatch(fetchHouseholds()).unwrap();
-    } catch (error) {
-      setMessage(
-        error.response?.data?.message || "Could not cancel ownership transfer.",
-      );
-    } finally {
-      setCancellingTransfer(false);
-    }
-  };
-
-  // Leave household
-  const handleLeaveHousehold = async () => {
-    if (!activeHousehold || isOwner) return;
-
-    setLeavingHousehold(true);
-    setMessage("");
-
-    try {
-      await householdService.leaveHousehold(activeHousehold.id);
-
-      setShowLeaveConfirmation(false);
-      setInvitation(null);
-
-      // Clear old household data from Redux only.
-      // Database expense history remains untouched.
-      dispatch(clearExpenses());
-      dispatch(clearVehicles());
-
-      // Refresh remaining households
-      await dispatch(fetchHouseholds()).unwrap();
-
-      setMessage(
-        "You have left the household. Its expense history has been preserved.",
-      );
-    } catch (error) {
-      setMessage(error.response?.data?.message || "Could not leave household.");
-    } finally {
-      setLeavingHousehold(false);
-    }
-  };
-
-  // Delete household - current owner only
+  // Delete household
   const handleDeleteHousehold = async () => {
     if (!activeHousehold || !isOwner) return;
 
@@ -438,10 +278,13 @@ function Settings() {
       setShowDeleteConfirmation(false);
       setInvitation(null);
 
+      // Clear old household-related frontend data
+      dispatch(clearHouseholds());
       dispatch(clearExpenses());
       dispatch(clearVehicles());
 
-      await dispatch(fetchHouseholds()).unwrap();
+      // Reload household list from server
+      await dispatch(fetchHouseholds());
 
       setMessage("Household deleted successfully.");
     } catch (error) {
@@ -537,90 +380,91 @@ function Settings() {
           </form>
         )}
 
+        {/* HOUSEHOLD MEMBERS */}
+
         {activeHousehold && (
-          <>
-            {/* HOUSEHOLD MEMBERS */}
+          <div className="add-members-section">
+            <h2>Household Members 👥</h2>
 
-            <div className="add-members-section">
-              <h2>Household Members 👥</h2>
+            <p className="member-count">
+              Members: {memberCount}/{MAX_MEMBERS}
+            </p>
 
-              <p className="member-count">
-                Members: {memberCount}/{MAX_MEMBERS}
+            {hasReachedMemberLimit && (
+              <p className="household-limit-message">
+                This household has reached its maximum of 10 members.
               </p>
+            )}
 
-              {hasReachedMemberLimit && (
-                <p className="household-limit-message">
-                  This household has reached its maximum of 10 members.
-                </p>
-              )}
+            {/* OWNER INVITATION */}
 
-              {/* OWNER INVITATION */}
+            {isOwner && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleGenerateInvitation}
+                  disabled={generatingQR || hasReachedMemberLimit}
+                >
+                  {generatingQR ? "Generating..." : "+ Add Members"}
+                </button>
 
-              {isOwner && (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleGenerateInvitation}
-                    disabled={generatingQR || hasReachedMemberLimit}
-                  >
-                    {generatingQR ? "Generating..." : "+ Add Members"}
-                  </button>
+                {invitation && (
+                  <div className="invitation-qr">
+                    <h3>Household Invitation QR</h3>
 
-                  {invitation && (
-                    <div className="invitation-qr">
-                      <h3>Household Invitation QR</h3>
+                    <QRCodeSVG value={invitationLink} size={220} level="H" />
 
-                      <QRCodeSVG value={invitationLink} size={220} level="H" />
-
-                      <p>
-                        Expires:{" "}
-                        {new Date(invitation.expiresAt).toLocaleString()}
-                      </p>
-
-                      <button type="button" onClick={handleShareInvitation}>
-                        Share Invitation
-                      </button>
-
-                      <p>Invitation is valid for 24 hours.</p>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {!isOwner && (
-                <p>Only the household Owner can generate invitations.</p>
-              )}
-
-              {/* JOIN REQUESTS */}
-
-              {canReviewRequests && (
-                <div className="join-requests-section">
-                  <h3>Incoming Join Requests</h3>
-
-                  {requestsLoading && <p>Loading requests...</p>}
-
-                  {requestError && (
-                    <p className="form-error" role="alert">
-                      {requestError}
+                    <p>
+                      Expires: {new Date(invitation.expiresAt).toLocaleString()}
                     </p>
-                  )}
 
-                  {requestMessage && (
-                    <p className="join-success" role="status">
-                      {requestMessage}
-                    </p>
-                  )}
+                    <button type="button" onClick={handleShareInvitation}>
+                      Share Invitation
+                    </button>
 
-                  {!requestsLoading &&
-                    joinRequests.length === 0 &&
-                    !requestError && <p>No pending join requests.</p>}
+                    <p>Invitation is valid for 24 hours.</p>
+                  </div>
+                )}
+              </>
+            )}
 
-                  {joinRequests.map((request) => (
+            {!isOwner && (
+              <p>Only the household Owner can generate invitations.</p>
+            )}
+
+            {/* INCOMING JOIN REQUESTS */}
+
+            {canReviewRequests && (
+              <div className="join-requests-section">
+                <h3>Incoming Join Requests</h3>
+
+                {requestsLoading && <p>Loading requests...</p>}
+
+                {requestError && (
+                  <p className="form-error" role="alert">
+                    {requestError}
+                  </p>
+                )}
+
+                {requestMessage && (
+                  <p className="join-success" role="status">
+                    {requestMessage}
+                  </p>
+                )}
+
+                {!requestsLoading &&
+                  joinRequests.length === 0 &&
+                  !requestError && <p>No pending join requests.</p>}
+
+                {joinRequests.map((request) => {
+                  const requester = request.user;
+
+                  return (
                     <div className="join-request-card" key={request._id}>
                       <div>
-                        <strong>{request.user?.name || "Rivnexa User"}</strong>
+                        <strong>{requester?.name || "Rivnexa User"}</strong>
 
-                        <p>{request.user?.email || "Email unavailable"}</p>
+                        <p>{requester?.email || "Email unavailable"}</p>
 
                         <small>
                           Requested:{" "}
@@ -655,209 +499,35 @@ function Settings() {
                         </button>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* OWNERSHIP MANAGEMENT */}
-
-            <div className="ownership-section">
-              <h2>Ownership Management 👑</h2>
-
-              <p>
-                Current role:{" "}
-                <strong>{currentMember?.role || "Unknown"}</strong>
-              </p>
-
-              {/* CURRENT OWNER */}
-
-              {isOwner && (
-                <>
-                  <h3>Transfer Household Ownership</h3>
-
-                  <p>
-                    Select an existing household member to become the new owner.
-                    You will become a regular member after the transfer is
-                    accepted.
-                  </p>
-
-                  {transferPending ? (
-                    <div className="pending-transfer">
-                      <p>An ownership transfer request is pending.</p>
-
-                      <button
-                        type="button"
-                        disabled={cancellingTransfer}
-                        onClick={handleCancelOwnershipTransfer}
-                      >
-                        {cancellingTransfer
-                          ? "Cancelling..."
-                          : "Cancel Transfer Request"}
-                      </button>
-                    </div>
-                  ) : otherMembers.length > 0 ? (
-                    <div>
-                      <select
-                        value={selectedNewOwner}
-                        onChange={(event) =>
-                          setSelectedNewOwner(event.target.value)
-                        }
-                      >
-                        <option value="">Select new household owner</option>
-
-                        {otherMembers.map((member) => {
-                          const memberId =
-                            member.user?._id || member.user?.id || member.user;
-
-                          const memberName =
-                            member.user?.name ||
-                            member.user?.email ||
-                            `Member ${String(memberId).slice(-6)}`;
-
-                          return (
-                            <option key={memberId} value={memberId}>
-                              {memberName} ({member.role})
-                            </option>
-                          );
-                        })}
-                      </select>
-
-                      <button
-                        type="button"
-                        disabled={!selectedNewOwner || transferringOwnership}
-                        onClick={handleTransferOwnership}
-                      >
-                        {transferringOwnership
-                          ? "Sending Request..."
-                          : "Transfer Ownership"}
-                      </button>
-                    </div>
-                  ) : (
-                    <p>Add another member before transferring ownership.</p>
-                  )}
-                </>
-              )}
-
-              {/* NEW OWNER ACCEPTANCE */}
-
-              {isTransferRecipient && (
-                <div className="pending-transfer">
-                  <h3>Ownership Transfer Request</h3>
-
-                  <p>
-                    The current owner has requested to transfer household
-                    ownership to you.
-                  </p>
-
-                  <button
-                    type="button"
-                    disabled={acceptingOwnership}
-                    onClick={handleAcceptOwnership}
-                  >
-                    {acceptingOwnership ? "Accepting..." : "Accept Ownership"}
-                  </button>
-                </div>
-              )}
-
-              {transferPending && !isOwner && !isTransferRecipient && (
-                <p>
-                  An ownership transfer request is awaiting acceptance by the
-                  selected member.
-                </p>
-              )}
-            </div>
-
-            {/* LEAVE HOUSEHOLD */}
-
-            {!isOwner && (
-              <div className="leave-household-section">
-                <h2>Leave Household</h2>
-
-                <p>
-                  You can leave this household at any time. Your existing
-                  household expense history will remain available to the
-                  remaining members.
-                </p>
-
-                <button
-                  type="button"
-                  className="leave-household-button"
-                  onClick={() => setShowLeaveConfirmation(true)}
-                >
-                  Leave Household
-                </button>
+                  );
+                })}
               </div>
             )}
-
-            {/* DELETE HOUSEHOLD - OWNER ONLY */}
-
-            {isOwner && (
-              <div className="delete-household-section">
-                <h2>Danger Zone</h2>
-
-                <p>
-                  Only the current household owner can permanently delete this
-                  household and its associated records.
-                </p>
-
-                <button
-                  type="button"
-                  className="delete-household-button"
-                  onClick={() => setShowDeleteConfirmation(true)}
-                >
-                  🗑️ Delete Household
-                </button>
-              </div>
-            )}
-          </>
-        )}
-
-        {/* LEAVE CONFIRMATION */}
-
-        {showLeaveConfirmation && (
-          <div className="delete-confirmation-overlay">
-            <div
-              className="delete-confirmation-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="leave-household-title"
-            >
-              <h2 id="leave-household-title">Leave Household?</h2>
-
-              <p>
-                Are you sure you want to leave{" "}
-                <strong>{activeHousehold?.name}</strong>?
-              </p>
-
-              <p>
-                Your membership will be removed, but the household and its
-                existing expenses will remain unchanged.
-              </p>
-
-              <div className="delete-confirmation-actions">
-                <button
-                  type="button"
-                  disabled={leavingHousehold}
-                  onClick={() => setShowLeaveConfirmation(false)}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="button"
-                  className="leave-household-button"
-                  disabled={leavingHousehold}
-                  onClick={handleLeaveHousehold}
-                >
-                  {leavingHousehold ? "Leaving..." : "Yes, Leave Household"}
-                </button>
-              </div>
-            </div>
           </div>
         )}
 
-        {/* DELETE CONFIRMATION */}
+        {/* DELETE HOUSEHOLD - OWNER ONLY */}
+
+        {activeHousehold && isOwner && (
+          <div className="delete-household-section">
+            <h2>Danger Zone</h2>
+
+            <p>
+              Permanently delete this household and all its associated expenses,
+              vehicles and records.
+            </p>
+
+            <button
+              type="button"
+              className="delete-household-button"
+              onClick={() => setShowDeleteConfirmation(true)}
+            >
+              🗑️ Delete Household
+            </button>
+          </div>
+        )}
+
+        {/* DELETE CONFIRMATION MODAL */}
 
         {showDeleteConfirmation && (
           <div className="delete-confirmation-overlay">
@@ -875,8 +545,8 @@ function Settings() {
               </p>
 
               <p>
-                All household expenses, vehicles and associated records will be
-                permanently deleted.
+                All household expenses, vehicles, fuel records, maintenance
+                records and related data will be permanently deleted.
               </p>
 
               <p className="delete-warning">This action cannot be undone.</p>
