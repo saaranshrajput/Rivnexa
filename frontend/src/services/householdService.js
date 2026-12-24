@@ -61,9 +61,10 @@ const householdService = {
   getJoinRequests: async (householdId) => {
     const response = await api.get(`/households/${householdId}/join-requests`);
 
-    return response.data;
-  },
+    const requests = response.data.requests || response.data;
 
+    return Array.isArray(requests) ? requests : [];
+  },
   // Approve join request
   approveJoinRequest: async (householdId, requestId) => {
     const response = await api.put(

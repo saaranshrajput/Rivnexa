@@ -26,9 +26,14 @@ function Settings() {
 
   const user = useSelector((state) => state.auth.user);
 
-  const { households, selectedHousehold, loading } = useSelector(
-    (state) => state.household,
-  );
+  const householdState = useSelector((state) => state.household);
+
+  const households = Array.isArray(householdState.households)
+    ? householdState.households
+    : [];
+
+  const selectedHousehold = householdState.selectedHousehold;
+  const loading = householdState.loading;
 
   const [showForm, setShowForm] = useState(false);
   const [householdName, setHouseholdName] = useState("");
@@ -129,7 +134,7 @@ function Settings() {
         );
 
         if (isActive) {
-          setJoinRequests(requests);
+          setJoinRequests(Array.isArray(requests) ? requests : []);
         }
       } catch (error) {
         if (isActive) {
@@ -281,7 +286,7 @@ function Settings() {
         activeHousehold.id,
       );
 
-      setJoinRequests(updatedRequests);
+      setJoinRequests(Array.isArray(updatedRequests) ? updatedRequests : []);
 
       if (status === "approved") {
         await dispatch(fetchHouseholds()).unwrap();
